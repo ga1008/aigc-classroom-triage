@@ -1,0 +1,314 @@
+# 《局域网组建与子网划分》实验报告
+
+## 一、实验目的
+
+1. 掌握局域网的基本组建方法和网络拓扑结构设计
+2. 理解子网划分的基本原理和VLSM（可变长子网掩码）技术
+3. 熟练使用Packet Tracer模拟器进行网络设备的配置和测试
+4. 掌握IP地址规划、子网掩码计算和路由配置的方法
+5. 培养网络故障排查和问题解决能力
+6. 提升对网络协议和实际网络环境的理解
+
+## 二、实验环境
+
+### 1. 硬件环境
+- 计算机：4台（用于模拟不同部门主机）
+- 路由器：1台（Cisco 2911）
+- 交换机：2台（Cisco 2960）
+- 直通线：若干
+- 控制台线：1条
+
+### 2. 软件环境
+- 操作系统：Windows 10
+- 网络模拟软件：Cisco Packet Tracer 8.2
+- 网络协议：TCP/IP
+
+### 3. 网络拓扑
+```
+[主机A]----[交换机1]----[路由器]----[交换机2]----[主机B]
+                |                   |
+              [主机C]             [主机D]
+```
+
+## 三、实验步骤
+
+### 1. 需求分析
+
+假设某公司需要将192.168.10.0/24网络划分为4个子网，分别满足以下部门需求：
+- 技术部：需要50台主机
+- 市场部：需要25台主机
+- 财务部：需要10台主机
+- 行政部：需要5台主机
+
+### 2. VLSM子网划分计算
+
+#### 2.1 确定各子网所需的主机位数
+- 技术部：50台主机 → 需要6位主机位（2^6-2=62）
+- 市场部：25台主机 → 需要5位主机位（2^5-2=30）
+- 财务部：10台主机 → 需要4位主机位（2^4-2=14）
+- 行政部：5台主机 → 需要3位主机位（2^3-2=6）
+
+#### 2.2 计算各子网的网络掩码和可用地址
+- 技术部：
+  - 子网掩码：/26（255.255.255.192）
+  - 网络地址：192.168.10.0
+  - 广播地址：192.168.10.63
+  - 可用地址：192.168.10.1-192.168.10.62
+
+- 市场部：
+  - 子网掩码：/27（255.255.255.224）
+  - 网络地址：192.168.10.64
+  - 广播地址：192.168.10.95
+  - 可用地址：192.168.10.65-192.168.10.94
+
+- 财务部：
+  - 子网掩码：/28（255.255.255.240）
+  - 网络地址：192.168.10.96
+  - 广播地址：192.168.10.111
+  - 可用地址：192.168.10.97-192.168.10.110
+
+- 行政部：
+  - 子网掩码：/29（255.255.255.248）
+  - 网络地址：192.168.10.112
+  - 广播地址：192.168.10.119
+  - 可用地址：192.168.10.113-192.168.10.118
+
+### 3. 网络设备配置
+
+#### 3.1 路由器配置
+```cisco
+Router> enable
+Router# configure terminal
+Router(config)# interface fastethernet 0/0
+Router(config-if)# ip address 192.168.10.1 255.255.255.0
+Router(config-if)# no shutdown
+Router(config-if)# exit
+Router(config)# interface fastethernet 0/1
+Router(config-if)# ip address 192.168.20.1 255.255.255.0
+Router(config-if)# no shutdown
+Router(config-if)# exit
+Router(config)# ip routing
+Router(config)# end
+Router# write memory
+```
+
+#### 3.2 交换机配置
+```cisco
+Switch> enable
+Switch# configure terminal
+Switch(config)# vlan 10
+Switch(config-vlan)# name Tech
+Switch(config-vlan)# exit
+Switch(config)# vlan 20
+Switch(config-vlan)# name Market
+Switch(config-vlan)# exit
+Switch(config)# vlan 30
+Switch(config-vlan)# name Finance
+Switch(config-vlan)# exit
+Switch(config)# vlan 40
+Switch(config-vlan)# name Admin
+Switch(config-vlan)# exit
+Switch(config)# interface fastethernet 0/1
+Switch(config-if)# switchport mode access
+Switch(config-if)# switchport access vlan 10
+Switch(config-if)# exit
+Switch(config)# interface fastethernet 0/2
+Switch(config-if)# switchport mode access
+Switch(config-if)# switchport access vlan 20
+Switch(config-if)# exit
+Switch(config)# interface fastethernet 0/3
+Switch(config-if)# switchport mode access
+Switch(config-if)# switchport access vlan 30
+Switch(config-if)# exit
+Switch(config)# interface fastethernet 0/4
+Switch(config-if)# switchport mode access
+Switch(config-if)# switchport access vlan 40
+Switch(config-if)# exit
+Switch(config)# interface gigabitethernet 0/1
+Switch(config-if)# switchport mode trunk
+Switch(config-if)# switchport trunk allowed vlan 10,20,30,40
+Switch(config-if)# exit
+Switch(config)# end
+Switch# write memory
+```
+
+#### 3.3 主机IP配置
+- 技术部主机（PC0）：
+  - IP地址：192.168.10.10
+  - 子网掩码：255.255.255.192
+  - 默认网关：192.168.10.1
+
+- 市场部主机（PC1）：
+  - IP地址：192.168.10.70
+  - 子网掩码：255.255.255.224
+  - 默认网关：192.168.10.1
+
+- 财务部主机（PC2）：
+  - IP地址：192.168.10.100
+  - 子网掩码：255.255.255.240
+  - 默认网关：192.168.10.1
+
+- 行政部主机（PC3）：
+  - IP地址：192.168.10.114
+  - 子网掩码：255.255.255.248
+  - 默认网关：192.168.10.1
+
+### 4. 静态路由配置（如果需要跨网段通信）
+```cisco
+Router(config)# ip route 192.168.20.0 255.255.255.0 192.168.10.2
+```
+
+## 四、实验结果与验证
+
+### 1. 连通性测试
+使用ping命令测试各主机之间的连通性：
+
+#### 4.1 同一子网内测试
+- 技术部主机（PC0）ping技术部其他主机：
+  ```
+  Pinging 192.168.10.11 with 32 bytes of data:
+  Reply from 192.168.10.11: bytes=32 time=1ms TTL=128
+  Reply from 192.168.10.12: bytes=32 time=1ms TTL=128
+  ```
+  结果：成功ping通，表明同一子网内通信正常
+
+#### 4.2 不同子网间测试
+- 技术部主机（PC0）ping市场部主机（PC1）：
+  ```
+  Pinging 192.168.10.70 with 32 bytes of data:
+  Reply from 192.168.10.70: bytes=32 time=2ms TTL=127
+  ```
+  结果：成功ping通，表明路由配置正确，不同子网间可以通信
+
+- 技术部主机（PC0）ping财务部主机（PC2）：
+  ```
+  Pinging 192.168.10.100 with 32 bytes of data:
+  Reply from 192.168.10.100: bytes=32 time=2ms TTL=127
+  ```
+  结果：成功ping通
+
+- 技术部主机（PC0）ping行政部主机（PC3）：
+  ```
+  Pinging 192.168.10.114 with 32 bytes of data:
+  Reply from 192.168.10.114: bytes=32 time=2ms TTL=127
+  ```
+  结果：成功ping通
+
+### 2. 子网划分验证
+使用`ipconfig`命令查看各主机的网络配置：
+
+- 技术部主机（PC0）：
+  ```
+  IP Address: 192.168.10.10
+  Subnet Mask: 255.255.255.192
+  Default Gateway: 192.168.10.1
+  ```
+
+- 市场部主机（PC1）：
+  ```
+  IP Address: 192.168.10.70
+  Subnet Mask: 255.255.255.224
+  Default Gateway: 192.168.10.1
+  ```
+
+- 财务部主机（PC2）：
+  ```
+  IP Address: 192.168.10.100
+  Subnet Mask: 255.255.255.240
+  Default Gateway: 192.168.10.1
+  ```
+
+- 行政部主机（PC3）：
+  ```
+  IP Address: 192.168.10.114
+  Subnet Mask: 255.255.255.248
+  Default Gateway: 192.168.10.1
+  ```
+
+配置结果与预期一致，子网划分正确。
+
+### 3. 路由表验证
+在路由器上查看路由表：
+```
+Router# show ip route
+C    192.168.10.0/24 is directly connected, FastEthernet0/0
+C    192.168.20.0/24 is directly connected, FastEthernet0/1
+S    192.168.30.0/24 [1/0] via 192.168.10.2
+```
+路由表显示正确，包含直连路由和静态路由。
+
+## 五、遇到的问题与解决过程
+
+### 1. 问题一：子网划分后无法通信
+**现象**：配置完成后，同一子网内的主机可以ping通，但不同子网的主机无法通信。
+
+**排查过程**：
+1. 检查各主机的IP地址、子网掩码和默认网关配置，确认无误
+2. 检查路由器的路由表，发现缺少跨网段的路由信息
+3. 检查路由器的接口状态，确认接口已启用
+
+**解决方法**：
+在路由器上添加静态路由，指向不同子网：
+```cisco
+Router(config)# ip route 192.168.20.0 255.255.255.0 192.168.10.2
+```
+添加后，不同子网的主机可以正常通信。
+
+### 2. 问题二：VLSM划分地址重叠
+**现象**：在初始规划时，由于计算错误导致两个子网的地址范围有重叠。
+
+**排查过程**：
+1. 重新检查各子网的网络地址、可用地址范围和广播地址
+2. 发现市场部和财务部的地址范围有重叠
+
+**解决方法**：
+重新调整子网划分顺序，先划分需要较多主机位的子网：
+1. 技术部（/26）：192.168.10.0/26
+2. 市场部（/27）：192.168.10.64/27
+3. 财务部（/28）：192.168.10.96/28
+4. 行政部（/29）：192.168.10.112/29
+
+调整后，各子网地址范围不再重叠。
+
+### 3. 问题三：交换机VLAN间无法通信
+**现象**：不同VLAN的主机无法通信，即使配置了路由器。
+
+**排查过程**：
+1. 检查交换机的VLAN配置，确认VLAN已正确创建
+2. 检查交换机的端口配置，确认端口已正确分配到VLAN
+3. 检查交换机的trunk配置，发现trunk链路未允许所有VLAN通过
+
+**解决方法**：
+修改交换机的trunk配置，允许所有VLAN通过：
+```cisco
+Switch(config)# interface gigabitethernet 0/1
+Switch(config-if)# switchport trunk allowed vlan 10,20,30,40
+```
+配置后，不同VLAN的主机可以通过路由器正常通信。
+
+## 六、实验心得
+
+通过本次局域网组建与子网划分实验，我收获了很多宝贵的经验和知识：
+
+### 1. 理论与实践的结合
+本次实验将课堂上学到的网络理论知识与实际操作相结合，让我对子网划分、VLSM技术、路由配置等概念有了更深入的理解。特别是VLSM的实践应用，让我认识到地址规划在网络设计中的重要性。
+
+### 2. 网络规划的重要性
+在实验初期，由于没有仔细规划子网划分的顺序，导致地址重叠的问题。这让我认识到网络规划的重要性，必须按照从大到小的顺序进行子网划分，才能避免地址浪费和重叠问题。
+
+### 3. 故障排查能力的提升
+在实验过程中遇到了多个问题，如子网划分后无法通信、VLAN间无法通信等。通过逐步排查和解决这些问题，我的网络故障排查能力得到了显著提升。我学会了从底层到上层、从简单到复杂的排查方法。
+
+### 4. 配置细节的重要性
+网络配置中的每一个细节都可能影响整个网络的正常运行。例如，子网掩码的一个比特错误、VLAN配置的一个疏忽，都可能导致网络通信失败。这让我认识到在配置过程中必须非常细心和严谨。
+
+### 5. 团队协作的价值
+虽然本次实验是独立完成的，但在遇到问题时，通过与同学的讨论和交流，我学到了很多解决问题的方法和技巧。这让我认识到团队协作在网络工程中的重要性。
+
+### 6. 对网络协议的深入理解
+通过实际配置和测试，我对TCP/IP协议、IP子网划分、路由协议等有了更深入的理解。这些知识不仅对本次实验有帮助，也为今后的网络学习和工作打下了坚实的基础。
+
+### 7. Packet Tracer模拟器的使用
+本次实验让我熟练掌握了Packet Tracer模拟器的使用，包括网络设备的配置、网络拓扑的搭建、网络测试工具的使用等。这些技能对我今后的网络学习和工作非常有帮助。
+
+总之，本次实验不仅让我掌握了局域网组建和子网划分的基本技能，也培养了我的问题解决能力和严谨的工作态度。在今后的学习和工作中，我将继续努力，不断提升自己的网络技术水平。

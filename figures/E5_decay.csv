@@ -1,0 +1,7 @@
+﻿method,condition,n_ai,auc,tpr_at_fpr05,delta_vs_original
+L3_d_sem,original,96,0.8815,0.7708,0.0
+L2_stationarity,original,96,0.8786,0.5833,0.0
+L3_d_sem,paraphrase,30,0.6027,0.0667,-0.2788
+L2_stationarity,paraphrase,30,0.4379,0.0,-0.4407
+L3_d_sem,prompt_attack,72,0.403,0.0,-0.4785
+L2_stationarity,prompt_attack,72,0.5098,0.0417,-0.3688

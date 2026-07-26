@@ -1,0 +1,20 @@
+我选择 NAT outbound 配置 作为最容易出错的环节。
+为什么容易错
+ACL 方向搞反：把 nat outbound 配到了内网接口，或 ACL 匹配了错误网段
+接口 IP 未配：公网接口没配 203.0.60.1，NAT 找不到转换地址
+ACL 掩码写错：把 0.0.0.255 写成 255.255.255.0，导致匹配失败
+排查顺序
+display acl 2000 → 确认源网段和掩码正确
+display current-configuration interface G0/0/1 → 确认 nat outbound 2000 在公网出接口
+display nat session 或 Wireshark 抓包 → 确认地址已转换
+引用的本组截图
+表格
+截图编号	说明
+L08_06	NAT ACL 2000 配置 + nat outbound 2000 应用在 G0/0/1
+L08_07	Wireshark 抓包验证：内网 10.60.50.x 已转换为 203.0.60.1
+L08_01	本组 S=60，NAT 外侧网段为 203.0.60.0/24，体现个性化设计
+个人贡献的具体细节
+我的主任务是配置 NAT。在 L08_06 中，我亲自完成了：
+acl number 2000 + rule 5 permit source 10.60.50.0 0.0.0.255
+interface GigabitEthernet 0/0/1 + nat outbound 2000
+并通过 L08_07 Wireshark 抓包验证了 203.0.60.1 的地址转换成功

@@ -1,0 +1,16 @@
+访客区 ACL 访问控制配置
+1. 容易出错的原因
+ACL 规则从上至下匹配，若把 permit 写在 deny 前面，拒绝规则不会生效；
+traffic-filter 绑定方向错误（绑 outbound）或绑错接口，流量过滤失效；
+网段反掩码书写错误，无法精准匹配访客、办公、研发网段。
+
+ 排查顺序
+display acl 3000检查规则顺序、网段与反掩码（截图 L08_05_acl_deny_allow）；
+display this interface Vlanif 30确认 ACL 绑定在 Vlanif30 inbound；
+核对三层交换机 VLAN 与 VLANIF 网关配置（截图 L08_03_vlanif_config）；
+对照园区拓扑确认访客接入端口归属 VLAN30（截图 L08_02_campus_topology）；
+访客 PC 先后 ping 网关、办公、研发区对比验证阻断效果。
+
+ 个人小组贡献
+本人主任务：IPSec VPN 方案设计与参数配置；交叉核验任务：检查 NAT 外侧地址转换配置；Win10 轮换第一轮担任客户端。
+具体细节：第一轮 Win10 客户端使用端口 54060，发送消息PASS|陈xx xxx22|11:01:30与服务端 172.10.16.25 建立 TCP 连接，收到服务端回传校验报文，完成终端互通验证。

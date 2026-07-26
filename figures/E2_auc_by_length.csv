@@ -1,0 +1,7 @@
+﻿subset,bucket,feature_set,n_human,n_ai,auc,tpr_at_fpr05
+matched_Q07-Q12,<800,stylometric,338,0,,
+matched_Q07-Q12,<800,combined,338,0,,
+matched_Q07-Q12,800-2000,stylometric,174,56,0.8559,0.5714
+matched_Q07-Q12,800-2000,combined,174,56,0.8703,0.5714
+matched_Q07-Q12,>2000,stylometric,7,88,,
+matched_Q07-Q12,>2000,combined,7,88,,

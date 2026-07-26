@@ -1,0 +1,10 @@
+﻿feature_dropped,auc
+(none),0.9473
+sent_len_mean,0.9427
+sent_len_var,0.9457
+clause_density,0.9389
+four_char_pct,0.9425
+mtld,0.9349
+win_feat_cv_mean,0.914
+adj_cos_mean,0.9472
+adj_cos_min,0.9473

@@ -1,0 +1,8 @@
+办公区能访问研发区，但访客区策略不生效
+①检查ACL应用的接口与方向是否正确；②核对ACL规则顺序，确认deny访客访问内网的规则写在permit前面；③确认访客PC默认网关配置无误；④验证ACL是否绑定至流量进入交换机的接口主任务：配置访客区 ACL 与 NAT；完成拒绝/允许对比和 NAT 观察
+交叉核验任务核验 A 的 VLANIF：检查 VLAN、网关、办公区 ping 研发区结果
+VPN 分析任务：解释 NAT/ACL 为什么不能替代 VPN
+Win10 轮换任务：第 1 轮客户端；第 2 轮服务端；第 3 轮记录员
+L08_09_win10_service.png
+L08_08_vpn_policy_table.png
+L08_07_nat_capture.png

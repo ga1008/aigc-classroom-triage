@@ -1,0 +1,29 @@
+最容易出错的环节：ACL 方向与规则顺序
+
+为什么容易错：
+
+ACL 的 inbound/outbound 方向是相对于接口而言的，容易搞反。本组实验需要在 Vlanif30 的 inbound 方向应用 ACL，如果误配成 outbound，规则完全不生效。
+
+ACL 规则顺序必须遵循“先 deny 后 permit”原则。如果先写 permit ip any any 再写 deny，则 deny 永远不会被匹配，ACL 形同虚设。
+
+排查顺序：
+
+执行 display acl 3000，确认三条规则存在且顺序正确（先 deny 再 permit）
+
+执行 interface Vlanif 30，确认 traffic-filter inbound acl 3000 已应用
+
+检查 PC_GUEST 的 IP（10.93.30.30/24）和网关（10.93.30.254）是否正确
+
+执行 display vlan，确认 GE0/0/3 属于 VLAN 30 且状态为 Up
+
+如果以上均正确但仍不生效，尝试 undo traffic-filter inbound 后重新应用
+
+个人贡献：
+
+独立完成园区网络配置（VLAN 10/20/30、VLANIF 地址），验证办公区与研发区互通（截图 L08_03、L08_04）
+
+核验 B 的 ACL 与 NAT：检查 ACL 方向和应用接口，确认 NAT outbound 配置正确（截图 L08_05、L08_06）
+
+完成两轮 Win10 现场服务：第 1 轮服务端（IP 172.10.16.86:54093），第 2 轮客户端，均收到 PASS 回复（截图 L08_09）
+
+填写 VPN 设计表，分析受保护流量和 NAT/ACL 不能替代 VPN 的原因（截图 L08_08）

@@ -1,0 +1,11 @@
+本次综合实验中，我认为最容易出错的环节是NAT会话观察。
+
+【为什么容易错】 NAT会话观察需要精准的时机配合。在eNSP中，ping命令产生的ICMP会话是短暂的，如果ping完后没有及时执行"display nat session all"查询，会话就会超时消失。此外，不同版本的eNSP对ICMP NAT会话的显示可能存在差异，有时需要多次ping才能看到稳定的会话记录。
+
+【排查顺序】 如果NAT会话为空，我会按以下顺序排查： ①检查PC_IN的网关是否配置为10.80.50.1 ②检查PC_IN能否ping通NAT路由器内侧接口10.80.50.1 ③检查NAT路由器能否ping通PC_OUT的203.0.80.100 ④检查ACL 2000是否配置了"permit source 10.80.50.0 0.0.0.255" ⑤检查nat outbound是否配置在外侧接口GE0/0/1 ⑥确认是否在ping后立刻执行display nat session all
+
+【个人贡献】 作为角色C，我独立完成了NAT路由器的配置，成功观察到内网地址10.80.50.10被转换为外侧地址203.0.80.1的NAT会话证据。同时，我核验了B（某同学）的ACL规则顺序和应用方向是否正确，确保访客区策略按设计要求生效。在Win10轮换中，我完成了记录员、客户端、服务端全部三轮任务。
+
+【引用截图】 L08_06_nat_config_session.png（NAT配置与会话查询） L08_07_nat_capture.png（NAT会话表显示地址转换结果） L08_05_acl_deny_allow.png（核验ACL策略生效）
+
+【具体细节】 在配置NAT outbound时，我曾遇到会话表为空的状况。经过排查发现是因为在"interface GigabitEthernet 0/0/1"下配置nat outbound 2000后，忘记执行"undo shutdown"激活接口。接口处于down状态时，即使配置正确也无法产生NAT会话。修复后重新ping测试，立即查询会话表，成功看到"Source 10.80.50.10:xxx -> 203.0.80.1:xxx"的转换记录，证明NAT功能正常。

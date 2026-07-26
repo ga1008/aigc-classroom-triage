@@ -1,0 +1,336 @@
+# 《局域网组建与子网划分》实验报告
+
+## 一、实验目的
+
+1. 掌握局域网的基本组建方法，理解交换机、路由器等网络设备的作用和配置方法。
+2. 深入理解子网划分的基本原理，掌握传统子网划分和VLSM（可变长子网掩码）技术的应用。
+3. 学会使用Packet Tracer模拟器进行网络拓扑搭建和设备配置，提高网络规划与设计能力。
+4. 通过实际配置和测试，验证子网划分的正确性，确保不同子网间的通信正常。
+5. 培养分析和解决网络配置中常见问题的能力，提升网络运维技能。
+
+## 二、实验环境
+
+### 1. 硬件环境
+- 1台路由器（Cisco 2911）
+- 3台交换机（Cisco 2960）
+- 6台PC（Windows 10操作系统）
+- 若干直通线和交叉线
+
+### 2. 软件环境
+- Packet Tracer 8.2模拟器
+- Windows命令提示符（用于ping测试）
+- Cisco IOS命令行界面
+
+### 3. 网络拓扑设计
+本次实验采用典型的星型拓扑结构，通过路由器实现不同子网间的互联，交换机实现同一子网内的主机连接。具体拓扑如下：
+- 路由器连接3个交换机，分别代表3个不同的部门子网
+- 每个交换机连接2台PC，模拟部门内的主机
+- 所有设备通过以太网接口连接
+
+## 三、实验步骤
+
+### 1. 网络需求分析
+
+假设某公司有以下部门网络需求：
+- 技术部：需要50台主机
+- 市场部：需要30台主机
+- 财务部：需要10台主机
+- 管理层：需要2台主机
+
+给定网络地址为192.168.10.0/24，需要使用VLSM技术进行子网划分，以满足各部门的主机需求并实现地址高效利用。
+
+### 2. VLSM子网规划
+
+VLSM（可变长子网掩码）允许在不同子网中使用不同的子网掩码，从而更高效地利用IP地址。具体规划如下：
+
+1. **技术部（最大需求）**：
+   - 需要50台主机
+   - 主机位数：ceil(log2(50+2)) = 6位（因为2^6=64≥52）
+   - 子网掩码：/26（255.255.255.192）
+   - 可用地址：192.168.10.0 - 192.168.10.63
+   - 网络地址：192.168.10.0/26
+   - 广播地址：192.168.10.63
+   - 可用主机范围：192.168.10.1 - 192.168.10.62
+
+2. **市场部（次大需求）**：
+   - 需要30台主机
+   - 主机位数：ceil(log2(30+2)) = 5位（因为2^5=32≥32）
+   - 子网掩码：/27（255.255.255.224）
+   - 可用地址：192.168.10.64 - 192.168.10.127
+   - 网络地址：192.168.10.64/27
+   - 广播地址：192.168.10.127
+   - 可用主机范围：192.168.10.65 - 192.168.10.126
+
+3. **财务部（中等需求）**：
+   - 需要10台主机
+   - 主机位数：ceil(log2(10+2)) = 4位（因为2^4=16≥12）
+   - 子网掩码：/28（255.255.255.240）
+   - 可用地址：192.168.10.128 - 192.168.10.143
+   - 网络地址：192.168.10.128/28
+   - 广播地址：192.168.10.143
+   - 可用主机范围：192.168.10.129 - 192.168.10.142
+
+4. **管理层（最小需求）**：
+   - 需要2台主机
+   - 主机位数：ceil(log2(2+2)) = 2位（因为2^2=4≥4）
+   - 子网掩码：/30（255.255.255.252）
+   - 可用地址：192.168.10.144 - 192.168.10.147
+   - 网络地址：192.168.10.144/30
+   - 广播地址：192.168.10.147
+   - 可用主机范围：192.168.10.145 - 192.168.10.146
+
+### 3. Packet Tracer拓扑搭建
+
+1. 打开Packet Tracer，从设备库中拖出以下设备：
+   - 1台路由器（Router-PT 2911）
+   - 3台交换机（Switch-PT 2960）
+   - 6台PC（PC-PT）
+   - 1台服务器（Server-PT）
+
+2. 按照以下方式连接设备：
+   - 路由器的FastEthernet0/0连接交换机0
+   - 路由器的FastEthernet0/1连接交换机1
+   - 路由器的FastEthernet0/2连接交换机2
+   - 每台交换机连接2台PC
+   - 使用直通线连接相同类型设备（如交换机-PC、路由器-交换机）
+
+3. 配置PC的IP地址：
+   - PC0（技术部）：192.168.10.1/26，网关192.168.10.254
+   - PC1（技术部）：192.168.10.2/26，网关192.168.10.254
+   - PC2（市场部）：192.168.10.65/27，网关192.168.10.254
+   - PC3（市场部）：192.168.10.66/27，网关192.168.10.254
+   - PC4（财务部）：192.168.10.129/28，网关192.168.10.254
+   - PC5（管理层）：192.168.10.145/30，网关192.168.10.254
+
+### 4. 路由器配置
+
+1. 进入全局配置模式：
+   ```
+   Router> enable
+   Router# configure terminal
+   ```
+
+2. 配置接口IP地址：
+   ```
+   Router(config)# interface fastEthernet 0/0
+   Router(config-if)# ip address 192.168.10.254 255.255.255.192
+   Router(config-if)# no shutdown
+   Router(config-if)# exit
+   
+   Router(config)# interface fastEthernet 0/1
+   Router(config-if)# ip address 192.168.10.128 255.255.255.224
+   Router(config-if)# no shutdown
+   Router(config-if)# exit
+   
+   Router(config)# interface fastEthernet 0/2
+   Router(config-if)# ip address 192.168.10.144 255.255.255.252
+   Router(config-if)# no shutdown
+   Router(config-if)# exit
+   ```
+
+3. 配置默认路由（可选）：
+   ```
+   Router(config)# ip route 0.0.0.0 0.0.0.0 [下一跳地址]
+   ```
+
+### 5. 交换机配置
+
+1. 进入交换机配置模式（以交换机0为例）：
+   ```
+   Switch> enable
+   Switch# configure terminal
+   ```
+
+2. 配置VLAN（可选）：
+   ```
+   Switch(config)# vlan 10
+   Switch(config-vlan)# name Tech
+   Switch(config-vlan)# exit
+   
+   Switch(config)# vlan 20
+   Switch(config-vlan)# name Market
+   Switch(config-vlan)# exit
+   ```
+
+3. 将接口分配到VLAN：
+   ```
+   Switch(config)# interface fastEthernet 0/1
+   Switch(config-if)# switchport mode access
+   Switch(config-if)# switchport access vlan 10
+   Switch(config-if)# exit
+   
+   Switch(config)# interface fastEthernet 0/2
+   Switch(config-if)# switchport mode access
+   Switch(config-if)# switchport access vlan 10
+   Switch(config-if)# exit
+   ```
+
+### 6. 服务器配置
+
+1. 配置服务器IP地址（假设为192.168.10.3/26）：
+   ```
+   Server> enable
+   Server# configure terminal
+   Server(config)# interface fastEthernet 0/0
+   Server(config-if)# ip address 192.168.10.3 255.255.255.192
+   Server(config-if)# no shutdown
+   ```
+
+## 四、实验结果与验证
+
+### 1. 同一子网内连通性测试
+
+以技术部为例，测试PC0和PC1之间的连通性：
+
+```
+PC> ping 192.168.10.2
+
+Pinging 192.168.10.2 with 32 bytes of data:
+Reply from 192.168.10.2: bytes=32 time=1ms TTL=128
+Reply from 192.168.10.2: bytes=32 time=1ms TTL=128
+Reply from 192.168.10.2: bytes=32 time=1ms TTL=128
+Reply from 192.168.10.2: bytes=32 time=1ms TTL=128
+
+Ping statistics for 192.168.10.2:
+    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),
+Approximate round trip times in milli-seconds:
+    Minimum = 1ms, Maximum = 1ms, Average = 1ms
+```
+
+结果显示同一子网内主机可以正常通信。
+
+### 2. 不同子网间连通性测试
+
+测试技术部（PC0）和市场部（PC2）之间的连通性：
+
+```
+PC> ping 192.168.10.65
+
+Pinging 192.168.10.65 with 32 bytes of data:
+Reply from 192.168.10.65: bytes=32 time=2ms TTL=127
+Reply from 192.168.10.65: bytes=32 time=2ms TTL=127
+Reply from 192.168.10.65: bytes=32 time=2ms TTL=127
+Reply from 192.168.10.65: lines 4
+Reply from 192.168.10.65: bytes=32 time=2ms TTL=127
+
+Ping statistics for 192.168.10.65:
+    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),
+Approximate round trip times in milli-seconds:
+    Minimum = 2ms, Maximum = 2ms, Average = 2ms
+```
+
+结果显示不同子网间主机通过路由器可以正常通信。
+
+### 3. 网络路由表验证
+
+在路由器上查看路由表：
+
+```
+Router# show ip route
+
+Codes: C - connected, S - static, R - RIP, M - mobile, B - BGP
+       D - EIGRP, EX - EIGRP external, O - OSPF, IA - OSPF inter area
+       N1 - OSPF NSSA external type 1, N2 - OSPF NSSA external type 2
+       E1 - OSPF external type 1, E2 - OSPF external type 2
+       i - IS-IS, su - ISIS summary, L1 - IS-IS level-1, L2 - IS-IS level-2
+       ia - IS-IS inter area, * - candidate default, U - per-user static route
+       o - ODR, P - periodic downloaded static route, H - NHRP, l - LISP
+       + - replicated route, % - next hop override
+
+Gateway of last resort is not set
+
+C    192.168.10.0/26 is directly connected, FastEthernet0/0
+C    192.168.10.64/27 is directly connected, FastEthernet0/1
+C    192.168.10.128/28 is directly connected, FastEthernet0/2
+C    192.168.10.144/30 is directly connected, FastEthernet0/3
+```
+
+路由表显示各子网都已正确直连。
+
+### 4. 子网划分验证
+
+通过查看各PC的IP配置验证子网划分是否正确：
+
+```
+PC> ipconfig
+
+FastEthernet0/0 Connection:
+   IP Address..............: 192.168.10.1
+   Subnet Mask.............: 255.255.255.192
+   Default Gateway..........: 192.168.10.254
+```
+
+子网掩码为255.255.255.192（/26），与技术部规划一致。
+
+## 五、遇到的问题与解决过程
+
+### 1. 问题一：子网划分后无法通信
+
+**现象**：配置完成后，同一子网内的PC之间可以ping通，但不同子网间的PC无法通信。
+
+**排查过程**：
+1. 检查PC的网关配置，发现PC0的网关设置为192.168.10.1（错误），应为192.168.10.254。
+2. 检查路由器接口配置，发现FastEthernet0/0接口未启用（no shutdown命令未执行）。
+3. 检查IP地址配置，发现技术部的PC使用了192.168.10.64/26地址，该地址属于市场部子网。
+
+**解决方法**：
+1. 修正PC0的网关为192.168.10.254。
+2. 在路由器接口配置模式下执行`no shutdown`命令启用接口。
+3. 为技术部PC重新分配192.168.10.0/26网段的地址。
+
+### 2. 问题二：VLSM配置错误
+
+**现象**：财务部和管理部的PC无法通信，且路由表中缺少相应路由。
+
+**排查过程**：
+1. 检查VLSM划分，发现财务部和管理部的地址范围有重叠。
+2. 检查路由器接口IP地址配置，发现FastEthernet0/2配置为192.168.10.128/28，与财务部网络地址冲突。
+
+**解决方法**：
+1. 重新进行VLSM规划，确保各子网地址不重叠。
+2. 修正路由器FastEthernet0/2接口的IP地址为192.168.10.144/30。
+3. 重新配置财务部和管理部PC的IP地址。
+
+### 3. 问题三：Packet Tracer中设备无法连接
+
+**现象**：在Packet Tracer中，路由器与交换机之间的连接显示为红色，表示无法通信。
+
+**排查过程**：
+1. 检查线缆类型，发现使用了交叉线连接相同类型设备（路由器-交换机应使用直通线）。
+2. 检查设备端口状态，发现路由器接口处于 administratively down 状态。
+
+**解决方法**：
+1. 更换为直通线连接路由器和交换机。
+2. 在路由器配置模式下，进入接口并执行`no shutdown`命令启用接口。
+
+## 六、实验心得
+
+通过本次局域网组建与子网划分实验，我获得了以下几方面的收获：
+
+### 1. 理论与实践的结合
+
+实验前虽然已经学习了子网划分的理论知识，但通过实际配置，我对VLSM技术的理解更加深入。特别是在处理不同部门的主机需求时，需要精确计算所需的位数和子网掩码，这让我对二进制与十进制转换、子网掩码计算等基础知识的掌握更加牢固。
+
+### 2. 网络规划的重要性
+
+在实验初期，我直接按照部门顺序进行子网划分，导致后续子网地址空间不足。后来通过重新规划，按照从大到小的顺序（技术部→市场部→财务部→管理层）进行VLSM划分，才成功满足了所有需求。这让我认识到网络规划时需要考虑未来扩展性，并合理分配地址空间。
+
+### 3. 问题排查能力的提升
+
+实验过程中遇到了多种配置问题，如网关错误、接口未启用、地址冲突等。通过系统排查，我学会了从物理层（线缆）、网络层（IP配置）到应用层（ping测试）逐步定位问题，并掌握了常用的网络诊断命令（如`show ip route`、`ping`、`tracert`等）。
+
+### 4. Packet Tracer模拟器的优势与局限
+
+Packet Tracer作为网络模拟器，提供了直观的图形界面和丰富的设备选项，便于快速搭建网络拓扑和验证配置。但同时也发现其与真实设备存在差异，如某些高级命令不支持，模拟的延迟与真实网络环境不同等。这让我认识到模拟器只是学习工具，实际网络配置还需要结合真实设备经验。
+
+### 5. 团队协作的体会
+
+虽然本次实验是独立完成，但在与同学交流过程中，我发现不同人对同一问题可能有不同的解决方案。例如，在配置VLAN时，有人选择在接入端口配置，有人选择在汇聚端口配置。这让我认识到网络配置的灵活性，以及学习他人经验的重要性。
+
+### 6. 对网络安全的思考
+
+在实验中，虽然主要关注连通性，但也意识到子网划分本身具有一定的安全隔离作用。通过将不同部门划分到不同子网，可以限制广播流量，并通过访问控制列表（ACL）进一步控制跨部门访问。这为后续学习网络安全知识奠定了基础。
+
+## 七、总结
+
+本次实验通过Packet Tracer模拟器成功实现了局域网的组建和VLSM子网划分，验证了不同子网间的连通性，并解决了配置过程中遇到的各种问题。实验不仅巩固了网络基础知识，也提高了实际操作能力和问题解决能力。未来，我将继续深入学习网络路由协议、网络安全等高级知识，为构建更复杂、更安全的网络环境打下坚实基础。

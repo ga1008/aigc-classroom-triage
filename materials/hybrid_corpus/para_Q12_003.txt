@@ -1,0 +1,5 @@
+说实话，这次综合实验里最坑的就是域控制器和客户端之间的时间同步配置了。时间差一超过五分钟，Kerberos认证就直接炸，报个0x80090322错误，你一看还以为网络不通或者DNS解析失败，甚至怀疑密码输错了，但其实根本不是那么回事。我琢磨了一下，大家容易忽略三个地方：一个是Windows时间服务默认没强制从域控制器同步，客户端可能还在偷偷连互联网时间；二是组策略里那个“启用Windows NTP客户端”的选项没打开，而且NtpServer没指向DC的FQDN，比如要写成dc1.contoso.local,0x1这种格式；三是DC自己也没配权威时间源，比如用w32tm命令同步一下外部时间服务器，不然整域时间就会慢慢飘走。
+
+我的排查顺序是这样的——先看基础连通性和DNS解析，用ping和nslookup验证客户端能解到DC，我们组的截图S03显示nslookup返回了正确的A记录，说明DNS没问题。接着检查客户端时间服务状态，执行w32tm /query /status和/configuration，发现客户端NtpServer是空的，类型也是NoSync，截图S17红框里标得明明白白。然后验证DC的时间权威性，在DC上跑w32tm /query /source，结果输出local CMOS clock，说明DC没同步外部时间源，截图S22黄色高亮的那行刚好暴露了这个缺陷。最后就是修复了——在DC上配好时间源命令，重启W32Time服务，再让客户端刷新组策略（gpupdate /force），然后执行w32tm /resync /force，再用/query /status一看，Source变成了dc1.contoso.local，偏差不到1秒，总算搞定。
+
+我在小组里的具体贡献是负责Win10轮换任务中域加入后首次登录的故障诊断模块，主要定位所有跟Kerberos有关的登录失败。当时组员A的Win10客户端（主机名WIN-CLT01）反复提示“用户账户已禁用”，其实根本原因是时间偏差引发的Kerberos拒绝。我把截图S17、S22和S03放到一起对比，快速发现时间同步链断了，然后主导了DC时间源配置、客户端组策略更新以及跨主机时间偏差验证——用w32tm /stripchart /computer:dc1.contoso.local /dataonly /samples:5实测偏差从127秒降到了0.3秒。这一步直接保证了后面GPO部署、证书申请这些依赖时间敏感操作能顺利跑起来。

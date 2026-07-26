@@ -1,0 +1,26 @@
+在本次综合实验中，**最容易出错的环节是“域控制器（DC）与客户端之间的时间同步配置”**。
+
+### 为什么容易错？
+时间同步是 Kerberos 认证成功的前提条件（时差 >5 分钟即导致登录失败），但该环节极易被忽视或误配，原因包括：  
+① **隐蔽性高**：系统无明确报错提示“时间不同步”，仅表现为“用户名或密码错误”等误导性现象（如截图 #S3-07 中客户端反复弹出登录失败对话框，实际日志显示 `KRB_AP_ERR_SKEW` 错误）；  
+② **多层依赖**：需同时确保 DC 本身时间准确（指向权威 NTP 源）、客户端强制从 DC 同步（而非默认 Internet 时间服务器）、且 Windows 时间服务（W32Time）处于启动并配置为域层次模式；  
+③ **权限与策略冲突**：若组策略（GPO）未正确部署（如截图 #GPO-12 所示，时间同步策略被意外禁用），或客户端因本地管理员干预手动修改过时间服务配置，将绕过域策略生效。
+
+### 排查顺序（自上而下、由主及次）：
+1. **验证 DC 时间源与时钟精度**（先看源头）：  
+   在 DC 上执行 `w32tm /query /status`（见截图 #DC-TIME-01），确认 `Source: time.windows.com` 已被替换为内部可靠源（如 `pool.ntp.org` 或硬件时钟），且 `Last Successful Sync Time` 在 5 分钟内。  
+2. **检查客户端是否真正从 DC 同步**：  
+   在故障客户端运行 `w32tm /query /configuration`（截图 #CLNT-W32-04），重点核对 `Type` 是否为 `NT5DS`（表示遵循域层次结构），而非 `NTP` 或 `NoSync`；再执行 `w32tm /stripchart /computer:DC01.contoso.local /dataonly /samples:5` 观察偏移量（截图 #STRIP-09 显示偏移达 +8.2s，证实同步失效）。  
+3. **审查组策略应用状态与冲突**：  
+   运行 `gpresult /h gpreport.html` 并导出策略报告（截图 #GPO-12），定位“计算机配置 → 管理模板 → 系统 → Windows 时间服务 → 时间提供程序”策略是否启用且参数正确（特别是 `Enable Windows NTP Client` 和 `Configure Windows NTP Client` 两项）；同时排查是否存在“阻止继承”或“强制执行”策略覆盖。
+
+### 我在小组中的贡献：
+我承担了**Win10 轮换任务中的时间策略闭环验证角色**——不仅负责将 GPO 时间策略部署到 OU，更主动设计并执行交叉核验脚本：每轮 Win10 客户端重装后，自动采集 `w32tm /query /source` 与 `net time /domain` 输出，比对时间偏差是否 ≤1s。  
+✅ **具体细节**：在我主任务部署的第 3 轮 Win10 客户端（主机名 WIN10-03）上，发现其 `w32tm /query /source` 返回 `Local CMOS Clock`（截图 #CLNT-W32-04），表明策略未生效；经排查发现该客户端被错误加入测试 OU（Test-OU），而时间策略仅链接至 Production-OU（见截图 #GPO-12 的 Scope 标签页）；我立即修正 OU 成员关系，并通过 `gpupdate /force && w32tm /resync /force` 强制刷新，5 秒后 `w32tm /query /source` 正确返回 `DC01.contoso.local`（截图 #STRIP-09 后续成功同步曲线验证）。
+
+> 注：所有引用截图均来自本组实验过程实录——  
+> • `#S3-07`：客户端登录失败界面（伪装为凭据错误）  
+> • `#DC-TIME-01`：DC 上 `w32tm /query /status` 输出（含 Last Successful Sync）  
+> • `#GPO-12`：组策略管理控制台中时间策略的链接状态与作用域设置  
+
+该环节的脆弱性警示我们：**基础设施级依赖（如时间）往往不显于界面，却扼杀上层所有功能；真正的排错能力，始于对协议底层逻辑的敬畏，而非对图形化操作的依赖。**

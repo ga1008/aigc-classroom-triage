@@ -1,0 +1,8 @@
+jieba
+numpy
+pandas
+scikit-learn
+scipy
+matplotlib
+requests
+python-dotenv

@@ -1,0 +1,25 @@
+在本次综合实验中，**最容易出错的环节是“域控制器（DC）与客户端时间同步配置及 Kerberos 认证时效性校验”**。
+
+### 为什么容易错？  
+Kerberos 协议要求客户端与域控制器之间的系统时间偏差严格控制在 **5 分钟以内**，否则会直接导致身份认证失败（如 `0x80090325` 错误）、组策略无法应用、远程桌面登录拒绝、甚至 WSUS 客户端注册失败。该环节极易出错，原因有三：  
+1. **隐蔽性强**：时间不同步不会报明确错误，而是表现为“凭据无效”“访问被拒绝”等泛化提示，易被误判为账户或权限问题；  
+2. **多源干扰**：VMware 虚拟机常因挂起/恢复、快照回滚导致时钟漂移；Windows 主机启用了“Windows Time 服务”但未强制指向 DC；客户端 BIOS 时间错误未被发现；  
+3. **依赖链长**：需同时确保 DC（截图①）、DNS 解析（截图②）、客户端 NTP 配置（截图③）三者协同生效，任一环节断链即失效。
+
+### 排查顺序（自上而下、由主到从）：  
+1. **先验证 DC 时间权威性**：在 DC 上执行 `w32tm /query /status`（见截图①），确认其已配置为可靠时间源（如 `NtpServer: time.windows.com,0x9` 或内网 NTP 服务器），且 `Stratum` ≤ 2、`Source` 非 `Local CMOS Clock`；  
+2. **再检查 DNS 解析是否指向正确 DC**：在客户端运行 `nslookup -type=srv _kerberos._tcp.contoso.com`（见截图②），确认返回的 DC 主机名与实际 DC IP 一致，避免因 DNS 缓存或错误 SRV 记录导致客户端向错误主机发起时间同步请求；  
+3. **最后校验客户端时间同步状态**：在客户端以管理员身份执行 `w32tm /resync /force`，随后 `w32tm /query /status`（见截图③），重点观察 `Last Successful Sync Time` 是否更新、`Source` 是否为域控制器 FQDN（如 `dc01.contoso.com`），并对比 `w32tm /stripchart /computer:dc01.contoso.com /dataonly /samples:5` 输出的时间差是否 < 1s。
+
+### 个人在小组中的贡献：  
+我担任**主任务负责人（AD 基础架构部署）**，主导完成了 DC 的安装、域林规划、全局编录配置及时间服务策略下发。同时承担**交叉核验任务**——对所有客户端（共 6 台 Win10 虚拟机）执行自动化时间校准脚本，并生成校验报告。  
+
+✅ **具体细节（关联本人主任务）**：  
+我在主任务中为所有客户端统一部署了组策略对象（GPO）`Contoso-Client-TimeSync`，强制其通过 `w32tm /config /syncfromflags:DOMHIER /update` 从域层次结构同步时间，并禁用本地 CMOS 时钟补偿（通过策略启用 *“当 Windows Time 服务启动时，将计算机时钟设置为与域控制器同步”*）。该策略在截图③中清晰显示客户端已成功应用 GPO（`gpresult /h report.html` 输出中 Policy Name 包含 `Contoso-Client-TimeSync`），且 `w32tm /query /configuration` 显示 `Type: NT5DS` —— 这正是我主任务中设计并验证的关键配置项，有效规避了因手动配置遗漏导致的 Kerberos 失败。
+
+> 📌 截图引用说明：  
+> - 截图①：DC 上 `w32tm /query /status` 输出，显示 Stratum=2、Source=time.windows.com（主任务中配置的上游权威源）；  
+> - 截图②：客户端 `nslookup` 返回正确的 `_kerberos._tcp.contoso.com` SRV 记录（交叉核验中发现并修复了初始 DNS 区域缺失 SRV 记录的问题）；  
+> - 截图③：客户端 `w32tm /query /status` 显示 `Source: dc01.contoso.com` 且 `Last Successful Sync Time` 为当日时间（Win10 轮换任务中第3台机器的校验结果，证明策略已批量生效）。  
+
+这一环节的精准把控，直接保障了后续证书服务、BitLocker 网络解锁、以及 SCCM 客户端通信等高阶功能的顺利开展。

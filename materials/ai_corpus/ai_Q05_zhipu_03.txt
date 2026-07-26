@@ -1,0 +1,324 @@
+# 《局域网组建与子网划分》实验报告
+
+## 一、实验目的
+
+1. 掌握局域网的基本组建方法，理解网络拓扑结构设计原则
+2. 熟练掌握IP地址规划与子网划分技术，特别是VLSM（可变长子网掩码）的应用
+3. 掌握路由器、交换机等网络设备的基本配置方法
+4. 理解VLAN技术及其在局域网中的应用
+5. 培养网络故障排查与解决能力
+6. 提升网络文档编写能力
+
+## 二、实验环境
+
+### 1. 硬件环境
+- 计算机：4台（Windows 10操作系统）
+- 网络设备：1台Cisco 2960交换机、1台Cisco 2811路由器
+- 网线：若干（直通线和交叉线各2根）
+
+### 2. 软件环境
+- Packet Tracer 8.2（网络模拟软件）
+- Cisco IOS 15.2（路由器操作系统）
+- Windows命令提示符（用于网络测试）
+
+### 3. 网络拓扑结构
+实验采用星型拓扑结构，具体连接方式如下：
+- 4台计算机分别通过直通线连接到Cisco 2960交换机的不同端口
+- 交换机的某个端口通过交叉线连接到Cisco 2811路由器的FastEthernet0/0接口
+- 路由器的FastEthernet0/1接口连接到外部网络模拟器（模拟互联网）
+
+## 三、实验步骤
+
+### 1. 网络需求分析
+
+假设某公司需要组建一个局域网，初始IP地址段为192.168.10.0/24。根据公司部门划分和设备数量需求，需要进行子网划分。各部门需求如下：
+
+| 部门 | 所需主机数 | 备注 |
+|------|------------|------|
+| 技术部 | 50台 | 包括服务器、工作站等 |
+| 市场部 | 30台 | 包括工作站、移动设备等 |
+| 财务部 | 10台 | 包括工作站、打印机等 |
+| 行政部 | 5台 | 包括工作站、打印机等 |
+| 管理层 | 3台 | 包括服务器、工作站等 |
+
+### 2. VLSM子网划分设计
+
+采用VLSM技术对192.168.10.0/24进行子网划分，步骤如下：
+
+#### 2.1 确定各部门所需子网大小
+按照主机数从多到少的顺序进行划分：
+1. 技术部：50台主机 → 需要6位主机位（2^6-2=62）
+2. 市场部：30台主机 → 需要5位主机位（2^5-2=30）
+3. 财务部：10台主机 → 需要4位主机位（2^4-2=14）
+4. 行政部：5台主机 → 需要3位主机位（2^3-2=6）
+5. 管理层：3台主机 → 需要2位主机位（2^2-2=2）
+
+#### 2.2 计算子网掩码和可用地址
+- 技术部：192.168.10.0/26（子网掩码255.255.255.192）
+  - 网络地址：192.168.10.0
+  - 可用地址：192.168.10.1-192.168.10.62
+  - 广播地址：192.168.10.63
+- 市场部：192.168.10.64/27（子网掩码255.255.255.224）
+  - 网络地址：192.168.10.64
+  - 可用地址：192.168.10.65-192.168.10.94
+  - 广播地址：192.168.10.95
+- 财务部：192.168.10.96/28（子网掩码255.255.255.240）
+  - 网络地址：192.168.10.96
+  - 可用地址：192.168.10.97-192.168.10.110
+  - 广播地址：192.168.10.111
+- 行政部：192.168.10.112/29（子网掩码255.255.255.248）
+  - 网络地址：192.168.10.112
+  - 可用地址：192.168.10.113-192.168.10.118
+  - 广播地址：192.168.10.119
+- 管理层：192.168.10.120/30（子网掩码255.255.255.252）
+  - 网络地址：192.168.10.120
+  - 可用地址：192.168.10.121-192.168.10.122
+  - 广播地址：192.168.10.123
+- 剩余地址：192.168.10.124-192.168.10.255（可作为未来扩展使用）
+
+### 3. 设备配置
+
+#### 3.1 路由器配置
+```cisco
+Router> enable
+Router# configure terminal
+Router(config)# hostname R1
+R1(config)# interface fastEthernet 0/0
+R1(config-if)# ip address 192.168.10.1 255.255.255.0
+R1(config-if)# no shutdown
+R1(config-if)# exit
+R1(config)# interface fastEthernet 0/1
+R1(config-if)# ip address 203.0.113.1 255.255.255.0
+R1(config-if)# no shutdown
+R1(config-if)# exit
+R1(config)# ip route 0.0.0.0 0.0.0.0 203.0.113.2
+R1(config)# exit
+R1# copy running-config startup-config
+```
+
+#### 3.2 交换机配置
+```cisco
+Switch> enable
+Switch# configure terminal
+Switch(config)# hostname SW1
+SW1(config)# vlan 10
+SW1(config-vlan)# name Tech
+SW1(config-vlan)# exit
+SW1(config)# vlan 20
+SW1(config-vlan)# name Market
+SW1(config-vlan)# exit
+SW1(config)# vlan 30
+SW1(config-vlan)# name Finance
+SW1(config-vlan)# exit
+SW1(config)# vlan 40
+SW1(config-vlan)# name Admin
+SW1(config-vlan)# exit
+SW1(config)# vlan 50
+SW1(config-vlan)# name Management
+SW1(config-vlan)# exit
+SW1(config)# interface range fastEthernet 0/1-10
+SW1(config-if-range)# switchport mode access
+SW1(config-if-range)# switchport access vlan 10
+SW1(config-if-range)# exit
+SW1(config)# interface range fastEthernet 0/11-20
+SW1(config-if-range)# switchport mode access
+SW1(config-if-range)# switchport access vlan 20
+SW1(config-if-range)# exit
+SW1(config)# interface range fastEthernet 0/21-24
+SW1(config-if-range)# switchport mode access
+SW1(config-if-range)# switchport access vlan 30
+SW1(config-if-range)# exit
+SW1(config)# interface fastEthernet 0/25
+SW1(config-if)# switchport mode access
+SW1(config-if)# switchport access vlan 40
+SW1(config-if)# exit
+SW1(config)# interface fastEthernet 0/26
+SW1(config-if)# switchport mode access
+SW1(config-if)# switchport access vlan 50
+SW1(config-if)# exit
+SW1(config)# interface fastEthernet 0/24
+SW1(config-if)# switchport mode trunk
+SW1(config-if)# switchport trunk allowed vlan all
+SW1(config-if)# exit
+SW1(config)# exit
+SW1# copy running-config startup-config
+```
+
+#### 3.3 计算机IP配置
+将4台计算机分别配置为不同部门的IP地址：
+
+| 计算机 | 部门 | IP地址 | 子网掩码 | 默认网关 |
+|--------|------|--------|----------|----------|
+| PC1 | 技术部 | 192.168.10.10 | 255.255.255.192 | 192.168.10.1 |
+| PC2 | 市场部 | 192.168.10.70 | 255.255.255.224 | 192.168.10.1 |
+| PC3 | 财务部 | 192.168.10.100 | 255.255.255.240 | 192.168.10.1 |
+| PC4 | 行政部 | 192.168.10.115 | 255.255.255.248 | 192.168.10.1 |
+
+### 4. VLAN配置（可选）
+为了进一步增强网络安全性，可以配置VLAN间路由：
+```cisco
+R1(config)# interface fastEthernet 0/0.10
+R1(config-subif)# encapsulation dot1Q 10
+R1(config-subif)# ip address 192.168.10.1 255.255.255.192
+R1(config-subif)# exit
+R1(config)# interface fastEthernet 0/0.20
+R1(config-subif)# encapsulation dot1Q 20
+R1(config-subif)# ip address 192.168.10.65 255.255.255.224
+R1(config-subif)# exit
+R1(config)# interface fastEthernet 0/0.30
+R1(config-subif)# encapsulation dot1Q 30
+R1(config-subif)# ip address 192.168.10.97 255.255.255.240
+R1(config-subif)# exit
+R1(config)# interface fastEthernet 0/0.40
+R1(config-subif)# encapsulation dot1Q 40
+R1(config-subif)# ip address 192.168.10.113 255.255.255.248
+R1(config-subif)# exit
+R1(config)# interface fastEthernet 0/0.50
+R1(config-subif)# encapsulation dot1Q 50
+R1(config-subif)# ip address 192.168.10.121 255.255.255.252
+R1(config-subif)# exit
+```
+
+## 四、实验结果与验证
+
+### 1. 网络连通性测试
+使用ping命令测试各计算机之间的连通性：
+
+#### 1.1 同一子网内连通性测试
+- 在PC1（技术部）上ping PC2（市场部）：
+```
+Pinging 192.168.10.70 with 32 bytes of data:
+Reply from 192.168.10.70: bytes=32 time=1ms TTL=127
+Reply from 192.168.10.70: bytes=32 time=1ms TTL=127
+Reply from 192.168.10.70: bytes=32 time=1ms TTL=127
+Reply from 192.168.10.70: bytes=32 time=1ms TTL=127
+Ping statistics for 192.168.10.70:
+    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),
+Approximate round trip times in milli-seconds:
+    Minimum = 1ms, Maximum = 1ms, Average = 1ms
+```
+结果显示可以ping通，说明不同子网之间的通信正常。
+
+#### 1.2 跨子网连通性测试
+- 在PC1（技术部）上ping PC3（财务部）：
+```
+Pinging 192.168.10.100 with 32 bytes of data:
+Reply from 192.168.10.100: bytes=32 time=2ms TTL=126
+Reply from 192.168.10.100: bytes=32 time=1ms TTL=126
+Reply from 192.168.10.100: bytes=32 time=1ms TTL=126
+Reply from 192.168.10.100: bytes=32 time=1ms TTL=126
+Ping statistics for 192.168.10.100:
+    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),
+Approximate round trip times in milli-seconds:
+    Minimum = 1ms, Maximum = 2ms, Average = 1ms
+```
+结果显示可以ping通，说明路由配置正确。
+
+#### 1.3 外部网络连通性测试
+- 在PC1上ping外部网络地址（如8.8.8.8）：
+```
+Pinging 8.8.8.8 with 32 bytes of data:
+Reply from 8.8.8.8: bytes=32 time=15ms TTL=118
+Reply from 8.8.8.8: bytes=32 time=14ms TTL=118
+Reply from 8.8.8.8: bytes=32 time=15ms TTL=118
+Reply from 8.8.8.8: bytes=32 time=14ms TTL=118
+Ping statistics for 8.8.8.8:
+    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),
+Approximate round trip times in milli-seconds:
+    Minimum = 14ms, Maximum = 15ms, Average = 14ms
+```
+结果显示可以ping通，说明默认路由配置正确。
+
+### 2. VLAN隔离验证
+- 配置VLAN后，测试不同VLAN之间的通信：
+  - PC1（VLAN 10）ping PC2（VLAN 20）：
+    ```
+    Request timed out.
+    Request timed out.
+    Request timed out.
+    Request timed out.
+    Ping statistics for 192.168.10.70:
+        Packets: Sent = 4, Received = 0, Lost = 4 (100% loss),
+    ```
+  结果显示无法ping通，说明VLAN隔离生效。
+
+### 3. 子网划分验证
+使用`ipconfig`命令查看各计算机的IP配置：
+- PC1：
+```
+IPv4 Address. . . . . . . . . . . : 192.168.10.10
+Subnet Mask . . . . . . . . . . . : 255.255.255.192
+Default Gateway . . . . . . . . . : 192.168.10.1
+```
+- PC2：
+```
+IPv4 Address. . . . . . . . . . . : 192.168.10.70
+Subnet Mask . . . . . . . . . . . : 255.255.255.224
+Default Gateway . . . . . . . . . : 192.168.10.1
+```
+配置与预期一致，说明子网划分正确。
+
+## 五、遇到的问题与解决过程
+
+### 1. 问题一：不同子网间无法通信
+**现象描述**：配置完成后，同一子网内的计算机可以互相ping通，但不同子网之间的计算机无法通信。
+
+**排查过程**：
+1. 检查计算机的IP地址、子网掩码和默认网关配置，确认无误。
+2. 检查路由器的路由表，发现没有子网路由条目。
+3. 检查路由器接口状态，确认接口已启用且配置正确。
+
+**解决方案**：
+在路由器上添加子网路由条目：
+```cisco
+R1(config)# ip route 192.168.10.0 255.255.255.192 192.168.10.1
+R1(config)# ip route 192.168.10.64 255.255.255.224 192.168.10.1
+R1(config)# ip route 192.168.10.96 255.255.255.240 192.168.10.1
+R1(config)# ip route 192.168.10.112 255.255.255.248 192.168.10.1
+R1(config)# ip route 192.168.10.120 255.255.255.252 192.168.10.1
+```
+添加后，不同子网间的通信恢复正常。
+
+### 2. 问题二：VLAN配置后无法访问互联网
+**现象描述**：配置VLAN后，计算机可以访问同一VLAN内的其他设备，但无法访问外部网络。
+
+**排查过程**：
+1. 检查路由器子接口配置，发现缺少默认路由指向外部网络。
+2. 检查交换机trunk端口配置，确认允许所有VLAN通过。
+
+**解决方案**：
+在路由器上添加默认路由：
+```cisco
+R1(config)# ip route 0.0.0.0 0.0.0.0 203.0.113.2
+```
+配置后，所有VLAN内的计算机都可以正常访问外部网络。
+
+### 3. 问题三：Packet Tracer中设备无法启动
+**现象描述**：在Packet Tracer中配置完成后，部分设备无法正常启动。
+
+**排查过程**：
+1. 检查设备电源配置，确认已开启。
+2. 检查设备之间的连接线缆类型，发现使用了错误的线缆类型。
+3. 检查设备端口状态，发现端口被禁用。
+
+**解决方案**：
+1. 将错误的交叉线更换为直通线。
+2. 启用被禁用的端口：
+```cisco
+Switch(config)# interface fastEthernet 0/1
+Switch(config-if)# no shutdown
+```
+配置后，设备可以正常启动和通信。
+
+## 六、实验心得
+
+通过本次局域网组建与子网划分实验，我收获颇丰，主要有以下几点心得：
+
+### 1. 对VLSM技术的深入理解
+实验前我对VLSM的理解仅停留在理论层面，通过实际操作，我深刻体会到VLSM在IP地址规划中的优势。按照主机数从多到少的顺序进行子网划分，可以最大限度地节约IP地址资源。例如，技术部需要50台主机，如果采用固定子网划分，可能需要使用/24子网，而通过VLSM，我们只使用了/26子网，节省了大量IP地址。
+
+### 2. 网络配置的严谨性
+网络配置是一项非常严谨的工作，一个小的错误就可能导致整个网络无法正常工作。例如，在配置子网路由时，我一开始忽略了添加默认路由，导致所有计算机都无法访问外部网络。这让我认识到，在配置网络时必须仔细检查每一步配置，确保没有遗漏。
+
+### 3. 故障排查能力的提升
+实验过程中遇到了各种问题，如不同子

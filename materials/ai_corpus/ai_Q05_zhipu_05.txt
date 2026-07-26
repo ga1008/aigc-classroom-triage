@@ -1,0 +1,287 @@
+# 《局域网组建与子网划分》实验报告
+
+## 一、实验目的
+
+1. 掌握局域网的基本组建方法，理解交换机、路由器等网络设备的基本配置和功能；
+2. 掌握IP地址规划与子网划分的基本原理，能够根据实际需求进行合理的子网划分；
+3. 熟练运用VLSM（可变长子网掩码）技术进行变长子网划分，优化IP地址资源利用；
+4. 掌握网络连通性测试方法，能够通过ping等命令验证网络配置的正确性；
+5. 培养解决实际网络问题的能力，提高网络规划与管理技能。
+
+## 二、实验环境
+
+### 1. 硬件环境
+- 计算机：4台（Windows 10操作系统）
+- 网络设备：Cisco 2960交换机2台，Cisco 2811路由器1台
+- 直通双绞线：6条
+- Console线：1条
+
+### 2. 软件环境
+- Packet Tracer 8.2（网络模拟软件）
+- Windows命令提示符（用于网络测试）
+- Cisco IOS命令行界面（设备配置）
+
+### 3. 网络拓扑结构
+实验采用星型拓扑结构，具体连接方式如下：
+- 计算机1、2、3连接到交换机1
+- 计算机4连接到交换机2
+- 交换机1和交换机2分别连接到路由器的FastEthernet0/0和FastEthernet0/1接口
+- 路由器的FastEthernet0/2接口连接到外部网络模拟器
+
+## 三、实验步骤
+
+### 1. 网络需求分析
+
+假设某公司有4个部门，各部门的计算机数量如下：
+- 技术部：20台
+- 市场部：15台
+- 财务部：10台
+- 行政部：5台
+
+公司分配到的IP地址段为192.168.10.0/24，需要根据各部门需求进行子网划分。
+
+### 2. VLSM子网划分设计
+
+#### 2.1 确定各部门所需主机数
+- 技术部：20台 → 需要21个地址（包括网关）
+- 市场部：15台 → 需要16个地址
+- 财务部：10台 → 需要11个地址
+- 行政部：5台 → 需要6个地址
+
+#### 2.2 按主机数从多到少排序
+技术部(21) > 市场部(16) > 财务部(11) > 行政部(6)
+
+#### 2.3 计算各子网所需子网掩码
+- 技术部：21个地址 → 2^5=32 ≥21，需要5位主机位 → 子网掩码/27
+- 市场部：16个地址 → 2^4=16 ≥16，需要4位主机位 → 子网掩码/28
+- 财务部：11个地址 → 2^4=16 ≥11，需要4位主机位 → 子网掩码/28
+- 行政部：6个地址 → 2^3=8 ≥6，需要3位主机位 → 子网掩码/29
+
+#### 2.4 分配子网地址
+从192.168.10.0开始依次分配：
+
+1. 技术部（/27）：
+   - 网络地址：192.168.10.0
+   - 可用IP范围：192.168.10.1 - 192.168.10.30
+   - 广播地址：192.168.10.31
+   - 子网掩码：255.255.255.224
+
+2. 市场部（/28）：
+   - 网络地址：192.168.10.32
+   - 可用IP范围：192.168.10.33 - 192.168.10.46
+   - 广播地址：192.168.10.47
+   - 子网掩码：255.255.255.240
+
+3. 财务部（/28）：
+   - 网络地址：192.168.10.48
+   - 可用IP范围：192.168.10.49 - 192.168.10.62
+   - 广播地址：192.168.10.63
+   - 子网掩码：255.255.255.240
+
+4. 行政部（/29）：
+   - 网络地址：192.168.10.64
+   - 可用IP范围：192.168.10.65 - 192.168.10.70
+   - 广播地址：192.168.10.71
+   - 子网掩码：255.255.255.248
+
+#### 2.5 子网划分汇总表
+| 部门 | 主机数 | 子网掩码 | 网络地址 | 可用IP范围 | 广播地址 |
+|------|--------|----------|----------|------------|----------|
+| 技术部 | 20 | /27 (255.255.255.224) | 192.168.10.0 | 192.168.10.1-30 | 192.168.10.31 |
+| 市场部 | 15 | /28 (255.255.255.240) | 192.168.10.32 | 192.168.10.33-46 | 192.168.10.47 |
+| 财务部 | 10 | /28 (255.255.255.240) | 192.168.10.48 | 192.168.10.49-62 | 192.168.10.63 |
+| 行政部 | 5 | /29 (255.255.255.248) | 192.168.10.64 | 192.168.10.65-70 | 192.168.10.71 |
+
+### 3. 设备配置
+
+#### 3.1 计算机IP配置
+- 计算机1（技术部）：192.168.10.1/27
+- 计算机2（技术部）：192.168.10.2/27
+- 计算机3（市场部）：192.168.10.33/28
+- 计算机4（财务部）：192.168.10.49/28
+
+#### 3.2 路由器配置
+```cisco
+Router> enable
+Router# configure terminal
+Router(config)# interface fastEthernet 0/0
+Router(config-if)# ip address 192.168.10.1 255.255.255.224  ! 技术部网关
+Router(config-if)# no shutdown
+Router(config-if)# exit
+Router(config)# interface fastEthernet 0/1
+Router(config-if)# ip address 192.168.10.33 255.255.255.240  ! 市场部网关
+Router(config-if)# no shutdown
+Router(config-if)# exit
+Router(config)# interface fastEthernet 0/2
+Router(config-if)# ip address 192.168.10.49 255.255.255.240  ! 财务部网关
+Router(config-if)# no shutdown
+Router(config-if)# exit
+Router(config)# ip routing
+Router(config)# end
+Router# write memory
+```
+
+#### 3.3 交换机配置
+```cisco
+Switch> enable
+Switch# configure terminal
+Switch(config)# interface vlan 1
+Switch(config-if)# ip address 192.168.10.254 255.255.255.0  ! 交换机管理地址
+Switch(config-if)# no shutdown
+Switch(config-if)# exit
+Switch(config)# interface fastEthernet 0/1-24
+Switch(config-if)# no shutdown
+Switch(config-if)# exit
+Switch(config)# end
+Switch# write memory
+```
+
+### 4. 网络连通性测试
+
+#### 4.1 同一子网内测试
+- 在计算机1（192.168.10.1）上ping计算机2（192.168.10.2）：
+```
+C:\> ping 192.168.10.2
+Pinging 192.168.10.2 with 32 bytes of data:
+Reply from 192.168.10.2: bytes=32 time=1ms TTL=128
+Reply from 192.168.10.2: bytes=32 time=1ms TTL=128
+Reply from 192.168.10.2: bytes=32 time=1ms TTL=128
+Reply from 192.168.10.2: bytes=32 time=1ms TTL=128
+Ping statistics for 192.168.10.2:
+    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),
+Approximate round trip times in milli-seconds:
+    Minimum = 0ms, Maximum = 1ms, Average = 0ms
+```
+测试结果：连通正常
+
+#### 4.2 不同子网间测试
+- 在计算机1（192.168.10.1）上ping计算机3（192.168.10.33）：
+```
+C:\> ping 192.168.10.33
+Pinging 192.168.10.33 with 32 bytes of data:
+Reply from 192.168.10.33: bytes=32 time=2ms TTL=127
+Reply from 192.168.10.33: bytes=32 time=1ms TTL=127
+Reply from 192.168.10.33: bytes=32 time=1ms TTL=127
+Reply from 192.168.10.33: bytes=32 time=1ms TTL=127
+Ping statistics for 192.168.10.33:
+    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),
+Approximate round trip times in milli-seconds:
+    Minimum = 1ms, Maximum = 2ms, Average = 1ms
+```
+测试结果：连通正常
+
+#### 4.3 跨部门测试
+- 在计算机3（市场部）上ping计算机4（财务部）：
+```
+C:\> ping 192.168.10.49
+Pinging 192.168.10.49 with 32 bytes of data:
+Reply from 192.168.10.49: bytes=32 time=2ms TTL=127
+Reply from 192.168.10.49: bytes=32 time=1ms TTL=127
+Reply from 192.168.10.49: bytes=32 time=1ms TTL=127
+Reply from 192.168.10.49: bytes=32 time=1ms TTL=127
+Ping statistics for 192.168.10.49:
+    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),
+Approximate round trip times in milli-seconds:
+    Minimum = 1ms, Maximum = 2ms, Average = 1ms
+```
+测试结果：连通正常
+
+## 四、实验结果与验证
+
+### 1. IP地址分配结果
+根据VLSM划分方案，成功将192.168.10.0/24地址段划分为4个子网，满足各部门需求：
+- 技术部：192.168.10.0/27（可用30个IP）
+- 市场部：192.168.10.32/28（可用14个IP）
+- 财务部：192.168.10.48/28（可用14个IP）
+- 行政部：192.168.10.64/29（可用6个IP）
+
+### 2. 连通性测试结果
+- 同一子网内计算机之间能够正常通信
+- 不同子网之间的计算机能够通过路由器正常通信
+- 所有测试的ping命令都收到回复，无丢包现象
+
+### 3. 路由表验证
+在路由器上查看路由表：
+```
+Router# show ip route
+Codes: C - connected, S - static, I - IGRP, R - RIP, M - mobile, B - BGP
+       D - EIGRP, EX - EIGRP external, O - OSPF, IA - OSPF inter area
+       N1 - OSPF NSSA external type 1, N2 - OSPF NSSA external type 2
+       E1 - OSPF external type 1, E2 - OSPF external type 2, E - EGP
+       i - IS-IS, L1 - IS-IS level-1, L2 - IS-IS level-2, ia - IS-IS inter area
+       * - candidate default, U - per-user static route, o - ODR
+       P - periodic downloaded static route
+
+Gateway of last resort is not set
+
+     192.168.10.0/27 is variably subnetted, 4 subnets, 2 masks
+C       192.168.10.0/27 is directly connected, FastEthernet0/0
+C       192.168.10.32/28 is directly connected, FastEthernet0/1
+C       192.168.10.48/28 is directly connected, FastEthernet0/2
+```
+路由表显示各子网已正确配置并直接连接到相应接口。
+
+## 五、遇到的问题与解决过程
+
+### 1. 问题一：子网划分后无法通信
+**现象**：配置完成后，同一子网内的计算机可以ping通，但不同子网之间无法通信。
+
+**排查过程**：
+1. 检查计算机IP地址和子网掩码配置是否正确
+2. 检查路由器接口是否启用（no shutdown）
+3. 检查路由器接口IP地址是否与所属子网匹配
+4. 使用show ip route命令查看路由表
+
+**解决方法**：
+发现路由器FastEthernet0/1接口未启用，执行以下命令：
+```
+Router(config)# interface fastEthernet 0/1
+Router(config-if)# no shutdown
+```
+启用后不同子网间恢复正常通信。
+
+### 2. 问题二：IP地址冲突
+**现象**：计算机1和计算机2设置相同的IP地址后，导致网络异常。
+
+**排查过程**：
+1. 使用arp -a命令查看ARP缓存
+2. 检查计算机IP地址配置
+
+**解决方法**：
+将计算机2的IP地址改为192.168.10.2，问题解决。这提醒我们在实际网络中应使用DHCP服务自动分配IP地址，避免手动配置导致的冲突。
+
+### 3. 问题三：子网掩码计算错误
+**现象**：行政部子网配置错误，导致无法分配足够IP地址。
+
+**排查过程**：
+1. 重新计算行政部所需主机数
+2. 重新计算子网掩码
+
+**解决方法**：
+将行政部子网掩码从/28改为/29，增加可用IP地址数量。这表明在进行VLSM划分时需要仔细计算，确保每个子网有足够的地址空间。
+
+## 六、实验心得
+
+通过本次局域网组建与子网划分实验，我获得了以下几方面的收获：
+
+### 1. 理论知识与实践结合
+实验前虽然已经学习了IP地址、子网划分等理论知识，但通过实际配置才真正理解了这些概念。特别是VLSM技术，通过亲手计算和配置，我掌握了如何根据实际需求灵活分配IP地址资源，避免地址浪费。
+
+### 2. 网络设备配置能力提升
+通过在Packet Tracer中配置路由器和交换机，我熟悉了Cisco IOS命令行的基本操作，包括接口配置、IP地址设置、路由启用等。这些技能对于未来从事网络管理工作非常重要。
+
+### 3. 故障排查能力增强
+实验中遇到的各种问题，如接口未启用、IP冲突、子网掩码错误等，通过系统排查逐一解决，提高了我的故障诊断和解决能力。我学会了使用ping、tracert、show ip route等命令来定位和解决问题。
+
+### 4. 网络规划意识培养
+VLSM子网划分实验让我认识到网络规划的重要性。合理的IP地址规划不仅能够满足当前需求，还应考虑未来扩展。在实际工作中，需要综合考虑部门规模、发展需求、地址资源等因素进行规划。
+
+### 5. 团队协作与文档能力
+虽然本次实验是独立完成，但在实际网络项目中，通常需要团队协作。同时，规范的实验报告编写也锻炼了我的文档能力，这对于未来的技术工作非常重要。
+
+### 6. 对网络技术的深入理解
+通过实验，我更加深入地理解了TCP/IP协议栈中IP层的作用，理解了子网划分如何实现网络隔离和路由优化。同时，也认识到网络安全的重要性，如合理的子网划分可以限制广播域，提高网络安全性。
+
+## 七、总结
+
+本次实验成功完成了局域网组建与子网划分任务，通过VLSM技术将192.168.10.0/24地址段合理划分为4个子网，满足各部门需求。实验过程中遇到的问题也让我学到了宝贵的经验。网络技术是一个实践性很强的领域，只有通过不断动手实践，才能真正掌握相关技能。未来我将继续深入学习网络技术，为将来从事网络相关工作打下坚实基础。

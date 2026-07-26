@@ -1,0 +1,15 @@
+未配置静态路由前 PC1 ping PC2 为什么失败：原因： R1 和 R2 的路由表中没有去往对方局域网的路由条目。
+R1、R2 分别配置了什么静态路由：
+R1 静态路由命令：
+system-view
+ip route-static 192.168.20.0 255.255.255.0 10.0.12.2
+quit
+display ip routing-table
+
+R2 静态路由命令：
+system-view
+ip route-static 192.168.10.0 255.255.255.0 10.0.12.1
+quit
+display ip routing-table
+为什么只配置去程不够：原因： 网络通信是双向的（有去必须有回）
+默认路由 0.0.0.0/0 在本实验中起什么作用：作用： 作为“万能”路由，匹配所有未知的目标地址

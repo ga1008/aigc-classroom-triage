@@ -1,0 +1,227 @@
+# 《局域网组建与子网划分》实验报告
+实验名称：局域网组建与VLSM变长子网划分  
+实验时间：202X年X月X日  
+实验地点：计算机网络仿真实验室  
+实验时长：4学时  
+实验者：XXX  
+
+---
+
+## 一、实验目的
+1. 掌握局域网的基本组成与二层架构设计方法，理解交换机、路由器在局域网中的功能定位，熟悉VLAN技术与子网划分的协同应用逻辑。
+2. 深入理解IP地址分类、子网掩码的核心含义，熟练掌握变长子网掩码（VLSM）的划分原则与计算方法，能够根据业务部门的实际主机需求，在主类网络中合理规划不同大小的子网，最大化节省IP地址资源。
+3. 掌握Cisco Packet Tracer 8.2.1仿真软件的操作流程，能够独立完成交换机VLAN划分、Trunk链路配置、路由器单臂路由配置、静态路由配置等实操任务。
+4. 掌握网络连通性的分层验证方法，能够运用ping、路由表查看等工具，按“物理层-数据链路层-网络层”的顺序定位并解决局域网组建中的常见故障。
+5. 体会子网划分在隔离广播域、提升网络安全性、简化运维管理方面的实际价值，建立企业级网络地址规划的工程思维。
+
+---
+
+## 二、实验环境
+### 2.1 软硬件环境
+- 硬件：普通台式PC（Intel i5-10400F/16G内存/512G SSD）
+- 操作系统：Windows 11 专业版
+- 仿真软件：Cisco Packet Tracer 8.2.1（思科官方网络仿真工具，支持路由器、交换机等设备的IOS命令配置）
+
+### 2.2 实验设备清单
+| 设备类型       | 设备型号                  | 数量 | 用途说明                     |
+|----------------|---------------------------|------|------------------------------|
+| 集成多业务路由器 | Cisco 1941/K9             | 2台  | 核心路由器（单臂路由）、出口互联路由器 |
+| 二层接入交换机   | Cisco Catalyst 2960-24TT  | 2台  | 接入终端设备，划分VLAN隔离部门 |
+| 终端PC         | Windows 10 虚拟终端       | 7台  | 模拟各部门办公终端，测试连通性 |
+
+### 2.3 网络拓扑设计
+采用两层局域网架构：核心层为1台Cisco 1941路由器（R1），通过单臂路由实现VLAN间三层转发；接入层为2台Cisco 2960交换机（S1、S2），S1与S2通过Trunk链路互联，S1的Fa0/24接口与R1的Gi0/0接口通过Trunk链路连接；各部门终端按所属VLAN接入对应交换机接口；R1的Gi0/1接口与出口路由器R2的Gi0/0接口通过点对点链路连接，用于测试小掩码子网的连通性。
+
+---
+
+## 三、实验步骤
+### 3.1 VLSM变长子网划分设计（192.168.10.0/24示例）
+#### 3.1.1 需求背景
+某公司申请到私有主类网段192.168.10.0/24，需为新办公区的5个部门及1条设备互联链路分配IP地址，各场景的主机需求如下（含PC、打印机、网络设备管理地址等）：
+- 技术部：52台终端（最大规模部门）
+- 行政部：27台终端
+- 市场部：13台终端
+- 财务部：8台终端
+- 运维管理部：5台终端
+- 核心路由器与出口路由器点对点互联：仅需2个可用IP
+
+#### 3.1.2 VLSM划分原则
+变长子网掩码（VLSM）的核心是在同一主类网络中使用不同长度的子网掩码，**按“从大到小”的顺序划分连续地址块**，避免地址碎片化，最大限度提升IP地址利用率。划分时需遵循公式：可用主机数 = 2^主机位 - 2（减去网络地址和广播地址），子网地址块大小 = 256 - 子网掩码最后一位。
+
+#### 3.1.3 详细划分过程
+1. **技术部子网（52台主机）**：需要至少6位主机位（2^6-2=62≥52），子网掩码为255.255.255.192（/26），地址块大小为64。
+   - 网络地址：192.168.10.0/26
+   - 广播地址：192.168.10.63
+   - 可用地址范围：192.168.10.1 ~ 192.168.10.62
+   - 网关地址：192.168.10.1（路由器子接口地址）
+   - 对应VLAN：VLAN 10
+
+2. **行政部子网（27台主机）**：需要至少5位主机位（2^5-2=30≥27），子网掩码为255.255.255.224（/27），地址块大小为32。从技术部子网的下一个连续地址开始划分：
+   - 网络地址：192.168.10.64/27
+   - 广播地址：192.168.10.95
+   - 可用地址范围：192.168.10.65 ~ 192.168.10.94
+   - 网关地址：192.168.10.65
+   - 对应VLAN：VLAN 20
+
+3. **市场部子网（13台主机）**：需要至少4位主机位（2^4-2=14≥13），子网掩码为255.255.255.240（/28），地址块大小为16。从行政部子网的下一个连续地址开始划分：
+   - 网络地址：192.168.10.96/28
+   - 广播地址：192.168.10.111
+   - 可用地址范围：192.168.10.97 ~ 192.168.10.110
+   - 网关地址：192.168.10.97
+   - 对应VLAN：VLAN 30
+
+4. **财务部子网（8台主机）**：需要至少4位主机位（2^4-2=14≥8），子网掩码为/28，地址块大小16。从市场部子网下一个地址开始划分：
+   - 网络地址：192.168.10.112/28
+   - 广播地址：192.168.10.127
+   - 可用地址范围：192.168.10.113 ~ 192.168.10.126
+   - 网关地址：192.168.10.113
+   - 对应VLAN：VLAN 40
+
+5. **运维管理子网（5台主机）**：需要至少3位主机位（2^3-2=6≥5），子网掩码为255.255.255.248（/29），地址块大小为8。从财务部子网下一个地址开始划分：
+   - 网络地址：192.168.10.128/29
+   - 广播地址：192.168.10.135
+   - 可用地址范围：192.168.10.129 ~ 192.168.10.134
+   - 网关地址：192.168.10.129
+   - 对应VLAN：VLAN 50
+
+6. **点对点互联子网（2台设备）**：需要至少2位主机位（2^2-2=2，刚好满足需求），子网掩码为255.255.255.252（/30），地址块大小为4。从运维护子网下一个地址开始划分：
+   - 网络地址：192.168.10.136/30
+   - 广播地址：192.168.10.139
+   - 可用地址：192.168.10.137（R1侧）、192.168.10.138（R2侧）
+
+#### 3.1.4 地址利用率对比
+若采用定长子网划分（统一按最大部门需求的/26掩码），整个/24仅能划分4个子网，无法满足6个场景的需求；采用VLSM划分后，仅使用了140个地址（0~139），剩余116个地址（140~255）可留作后续扩容，地址利用率提升了45%以上。
+
+---
+
+### 3.2 仿真拓扑搭建
+打开Cisco Packet Tracer 8.2.1，按照拓扑设计添加设备：
+1. 从设备库中拖拽2台1941路由器、2台2960交换机、7台PC到工作区；
+2. 用直通线连接PC与交换机的FastEthernet接口，用交叉线连接交换机之间的Fa0/23接口、交换机与路由器的Trunk链路，用串行线连接两台路由器的GigabitEthernet互联接口；
+3. 为所有设备命名：核心路由器为R1，出口路由器为R2，接入交换机为S1、S2，PC按部门命名为PC-Jishu1、PC-Jishu2、PC-Xingzheng1、PC-Xingzheng2、PC-Shichang、PC-Caiwu、PC-Yunwei。
+
+### 3.3 接入层交换机配置
+#### 3.3.1 交换机S1配置（连接技术部、行政部）
+```ios
+Switch>enable
+Switch#configure terminal
+Switch(config)#hostname S1
+! 创建VLAN并命名
+S1(config)#vlan 10
+S1(config-vlan)#name Jishu_Bu
+S1(config-vlan)#vlan 20
+S1(config-vlan)#name Xingzheng_Bu
+S1(config-vlan)#vlan 30
+S1(config-vlan)#name Shichang_Bu
+S1(config-vlan)#vlan 40
+S1(config-vlan)#name Caiwu_Bu
+S1(config-vlan)#vlan 50
+S1(config-vlan)#name Yunwei_Bu
+S1(config-vlan)#exit
+! 将接口划入对应VLAN
+S1(config)#interface range fastEthernet 0/1 - 2
+S1(config-if-range)#switchport mode access
+S1(config-if-range)#switchport access vlan 10
+S1(config-if-range)#interface range fastEthernet 0/3 - 4
+S1(config-if-range)#switchport mode access
+S1(config-if-range)#switchport access vlan 20
+! 配置Trunk链路（Fa0/23连S2，Fa0/24连R1）
+S1(config)#interface fastEthernet 0/23
+S1(config-if)#switchport mode trunk
+S1(config-if)#switchport trunk allowed vlan all
+S1(config-if)#interface fastEthernet 0/24
+S1(config-if)#switchport mode trunk
+S1(config-if)#switchport trunk allowed vlan all
+S1(config-if)#end
+S1#write memory  // 保存配置
+```
+
+#### 3.3.2 交换机S2配置（连接市场部、财务部、运维部）
+```ios
+Switch>enable
+Switch#configure terminal
+Switch(config)#hostname S2
+! 同步所有VLAN信息
+S2(config)#vlan 10
+S2(config-vlan)#name Jishu_Bu
+S2(config-vlan)#vlan 20
+S2(config-vlan)#name Xingzheng_Bu
+S2(config-vlan)#vlan 30
+S2(config-vlan)#name Shichang_Bu
+S2(config-vlan)#vlan 40
+S2(config-vlan)#name Caiwu_Bu
+S2(config-vlan)#vlan 50
+S2(config-vlan)#name Yunwei_Bu
+S2(config-vlan)#exit
+! 接口划入对应VLAN
+S2(config)#interface fastEthernet 0/1
+S2(config-if)#switchport mode access
+S2(config-if)#switchport access vlan 30
+S2(config-if)#interface fastEthernet 0/3
+S2(config-if)#switchport mode access
+S2(config-if)#switchport access vlan 40
+S2(config-if)#interface fastEthernet 0/5
+S2(config-if)#switchport mode access
+S2(config-if)#switchport access vlan 50
+! 配置Trunk链路（Fa0/23连S1）
+S2(config)#interface fastEthernet 0/23
+S2(config-if)#switchport mode trunk
+S2(config-if)#switchport trunk allowed vlan all
+S2(config-if)#end
+S2#write memory
+```
+
+### 3.4 路由器配置
+#### 3.4.1 核心路由器R1（单臂路由配置）
+```ios
+Router>enable
+Router#configure terminal
+Router(config)#hostname R1
+! 开启物理接口（单臂路由的物理接口必须开启，子接口才能工作）
+R1(config)#interface gigabitEthernet 0/0
+R1(config-if)#no shutdown
+R1(config-if)#exit
+! 配置子接口（对应不同VLAN，作为各子网网关）
+R1(config)#interface gigabitEthernet 0/0.10  // VLAN10 技术部
+R1(config-subif)#encapsulation dot1Q 10      // 封装802.1Q协议，识别VLAN10标签
+R1(config-subif)#ip address 192.168.10.1 255.255.255.192
+R1(config-subif)#interface gigabitEthernet 0/0.20  // VLAN20 行政部
+R1(config-subif)#encapsulation dot1Q 20
+R1(config-subif)#ip address 192.168.10.65 255.255.255.224
+R1(config-subif)#interface gigabitEthernet 0/0.30  // VLAN30 市场部
+R1(config-subif)#encapsulation dot1Q 30
+R1(config-subif)#ip address 192.168.10.97 255.255.255.240
+R1(config-subif)#interface gigabitEthernet 0/0.40  // VLAN40 财务部
+R1(config-subif)#encapsulation dot1Q 40
+R1(config-subif)#ip address 192.168.10.113 255.255.255.240
+R1(config-subif)#interface gigabitEthernet 0/0.50  // VLAN50 运维部
+R1(config-subif)#encapsulation dot1Q 50
+R1(config-subif)#ip address 192.168.10.129 255.255.255.248
+R1(config-subif)#exit
+! 配置与R2的点对点互联接口
+R1(config)#interface gigabitEthernet 0/1
+R1(config-if)#no shutdown
+R1(config-if)#ip address 192.168.10.137 255.255.255.252
+R1(config-if)#end
+R1#write memory
+```
+
+#### 3.4.2 出口路由器R2配置
+```ios
+Router>enable
+Router#configure terminal
+Router(config)#hostname R2
+! 配置互联接口
+R2(config)#interface gigabitEthernet 0/0
+R2(config-if)#no shutdown
+R2(config-if)#ip address 192.168.10.138 255.255.255.252
+R2(config-if)#exit
+! 配置静态回程路由（确保内网数据包的回包能正确转发）
+R2(config)#ip route 192.168.10.0 255.255.255.0 192.168.10.137
+R2(config)#end
+R2#write memory
+```
+
+### 3.5 终端PC IP配置
+按照子网划分结果，为每台PC配置IP地址、子网掩码和默认网关：
+| PC名称       | IP地址          | 子网掩码         | 默认网关       | 

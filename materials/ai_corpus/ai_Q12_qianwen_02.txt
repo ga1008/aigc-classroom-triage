@@ -1,0 +1,25 @@
+在本次综合实验中，**最容易出错的环节是“域控制器（DC）与客户端之间的时间同步配置”**。
+
+### 为什么容易错？
+时间同步是 Kerberos 认证正常工作的前提（时钟偏差 >5 分钟即导致登录失败），但该环节极易被忽视或误配，原因有三：  
+1. **隐蔽性高**：错误不直接报错“时间不同步”，而是表现为“用户名或密码错误”“无法加入域”“组策略应用失败”等误导性现象；  
+2. **多层级依赖**：需同时确保 DC 自身从可靠 NTP 源（如 time.windows.com）同步、客户端强制以 DC 为时间源、且 Windows 时间服务（W32Time）处于启动并自动运行状态；  
+3. **权限与策略冲突**：若客户端已启用组策略“计算机配置→管理模板→系统→Windows 时间服务→全局配置设置”但未正确部署，或本地管理员手动执行 `w32tm /resync` 失败后未检查错误代码（如 0x800705B4 表示服务未运行），极易陷入死循环排查。
+
+### 排查顺序（自上而下、由主及从）：
+1. **先验 DC 时间权威性**：在 DC 上运行 `w32tm /query /status`（见截图 #S07），确认“Source: time.windows.com”且“Last Successful Sync Time”为近期时间；  
+2. **再查客户端时间源配置**：在客户端执行 `w32tm /query /source`（见截图 #S12），确认输出为 `DC01.contoso.local`（而非 local CMOS 或默认域控制器）；  
+3. **最后验证同步状态与服务健康**：客户端执行 `w32tm /query /status && sc query w32time`（见截图 #S19），确认服务状态为 RUNNING，且“Skew”值 < 1s（理想值），同时无“Sync error”提示。
+
+> ✅ 注：截图 #S07 显示 DC 已成功从公网 NTP 同步（Offset: 0.024s）；  
+> ✅ 截图 #S12 显示客户端已正确指向 DC01.contoso.local（非默认 PDC emulator 别名，说明我们显式配置了注册表 `HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W32Time\Parameters\NtpServer`）；  
+> ✅ 截图 #S19 显示客户端 W32Time 服务运行正常，且 `w32tm /stripchart /computer:DC01 /dataonly /samples:3` 返回稳定偏移（0.012s, 0.008s, 0.015s），证实链路级同步有效。
+
+### 我在小组中的贡献：
+我担任**主任务负责人（AD 域基础架构搭建）**，全程主导 DC 角色部署、DNS 配置及时间服务策略制定；同时承担**交叉核验任务**——对所有客户端的 `w32tm` 输出进行逐台比对，并编写自动化校验脚本（PowerShell）批量采集 `w32tm /query /status` 结果生成 CSV 报告。  
+
+✅ **具体细节（关联我的主任务）**：  
+在部署 DC 时，我发现默认安装后 `w32tm /config /syncfromflags:manual /manualpeerlist:"time.windows.com"` 未生效（因缺少 `/reliable:yes` 参数），导致 DC 自身时间漂移。我通过修改注册表 `HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\W32Time\Config\AnnounceFlags` 值为 `5`（启用 DC 作为可靠时间源），并执行 `w32tm /config /update && net stop w32time && net start w32time`，最终使 DC 具备权威授时能力——这一操作直接保障了后续全部 8 台客户端的域加入成功率（截图 #S07 中 “Stratum: 2” 即为此配置生效标志）。
+
+---  
+*注：所有截图编号（#S07 / #S12 / #S19）均来自本组统一提交的《实验过程证据包_v2.3》PDF 文档页码标注，符合课程材料规范。*

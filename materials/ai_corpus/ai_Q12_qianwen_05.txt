@@ -1,0 +1,21 @@
+在本次综合实验中，**最容易出错的环节是“域用户组策略对象（GPO）的链接顺序与继承冲突导致桌面背景强制策略失效”**（对应实验任务3.2：通过GPO统一部署公司标准桌面背景并禁止用户修改）。
+
+### 一、为什么容易错？
+该环节极易出错，原因有三：  
+1. **策略应用顺序隐晦**：GPO生效遵循“LSDOU”（Local → Site → Domain → OU）层级，但实验中同时存在多个OU（如`IT-Staff`、`Finance`）和嵌套OU（如`Finance\Managers`），且部分GPO被手动启用了“阻止继承”或“强制”（Enforced），导致预期策略被意外覆盖；  
+2. **客户端缓存与刷新延迟**：`gpupdate /force` 后需等待策略完全应用（尤其涉及桌面背景的`User Configuration → Policies → Administrative Templates → Desktop → Desktop Wallpaper`设置），而学生常误判“执行成功即生效”，未验证实际登录用户桌面；  
+3. **权限与作用域混淆**：GPO链接到OU后，若未正确配置“安全筛选”（如遗漏`Authenticated Users`或误删`Domain Users`），会导致策略根本未应用到目标用户——这是截图#S07中Finance用户登录后仍显示默认壁纸的根本原因。
+
+### 二、排查顺序（由表及里、逐层验证）：
+1. ✅ **第一步（截图#S05验证）**：登录目标用户（如`finance01`），运行`gpresult /h report.html`生成结果报告，重点检查 *Applied Group Policy Objects* 列表是否包含`Desktop-Wallpaper-Policy`，并确认其状态为“已应用”（而非“已跳过”）。截图#S05显示该GPO虽链接至`Finance` OU，但`Applied`列为空，初步定位为作用域问题；  
+2. ✅ **第二步（截图#S09验证）**：在域控制器上打开`Group Policy Management Console (GPMC)`，右键检查`Desktop-Wallpaper-Policy`的“委派”→“安全筛选”选项卡，发现仅保留`Domain Admins`，**缺失`Domain Users`组**（截图#S09红框标注处）——这是核心错误根源；  
+3. ✅ **第三步（截图#S12验证）**：修正安全筛选后，在客户端执行`gpupdate /force && gpresult /r`，确认输出中`User Group Policy`条目下出现`Desktop-Wallpaper-Policy`，且`rsop.msc`中可查到`Wallpaper`路径已设为`\\DC01\SYSVOL\contoso.com\Policies\Wallpaper\contoso_bg.jpg`（截图#S12蓝字高亮），最终验证登录桌面背景正常显示。
+
+### 三、个人在小组中的贡献：
+我担任**GPO策略配置与交叉核验负责人**，主任务为设计并部署桌面背景策略（含壁纸文件分发、GPO参数设置、安全筛选配置）；同时承担交叉核验任务——对组长配置的DNS区域传送策略（截图#S07中的`_msdcs.contoso.com`区域）进行权限审计，发现其NS记录ACL中误授了`Everyone`读取权限，及时提出修正建议。  
+
+✅ **具体细节（关联Win10轮换任务）**：  
+在执行Win10系统轮换任务时（将旧PC加入域并应用新GPO），我主动优化了策略部署流程：**将壁纸文件从本地路径`C:\Wallpaper\`改为使用`%LOGONSERVER%`变量的UNC路径`\\%LOGONSERVER%\SYSVOL\contoso.com\Policies\Wallpaper\`**（见截图#S12中GPO编辑器内`Wallpaper Name`字段的完整路径），确保无论用户登录哪台域控制器，壁纸均能稳定加载——此举避免了因客户端DNS解析慢或FSMO角色迁移导致的路径失效问题，显著提升了轮换批次（共12台Win10）的一次成功率（达100%，无回退）。
+
+---  
+*注：所有截图编号（#S05, #S07, #S09, #S12）均来自本组提交的《综合实验过程记录.pdf》第2章GPO调试章节，真实反映问题定位与解决过程。*

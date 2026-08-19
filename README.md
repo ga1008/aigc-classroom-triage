@@ -1,8 +1,8 @@
-# Class-Level Reference Fingerprinting for Triaging AI-Generated Homework
+# Class-Level Triage of AI-Generated Homework — Reproducibility Package
 
-Reproducibility package for the manuscript *"Class-level reference fingerprinting for triaging
-AI-generated homework in higher education: an empirical study with adversarial evaluation"*
-(Zhang & Wei, under review at *Education and Information Technologies*).
+Reproducibility package for the manuscript *"Which submissions deserve a conversation?
+Class-level triage of AI-generated homework in higher education and its adversarial
+limits"* (under double-anonymised review).
 
 面向高校作业 AI 代写分流的班级级参考指纹——论文复现包(数据已脱敏)。
 
